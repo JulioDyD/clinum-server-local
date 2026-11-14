@@ -21,6 +21,19 @@ test("persists lamp settings and replaces caller assignments", () => {
 	store.close();
 });
 
+test("stores and updates the lamp firmware version", () => {
+	const store = new SqliteStore(":memory:");
+	const first = store.registerLamp("LAMP00000003", "AA:BB:CC:DD:EE:03", true, 2, undefined, "espnow", "LRNL-11.5");
+	assert.equal(first.firmwareVersion, "LRNL-11.5");
+
+	const updated = store.registerLamp("LAMP00000003", "AA:BB:CC:DD:EE:03", true, 2, undefined, "espnow", "LRNL-11.6");
+	assert.equal(updated.firmwareVersion, "LRNL-11.6");
+
+	const touched = store.touchLamp("LAMP00000003", "AA:BB:CC:DD:EE:03");
+	assert.equal(touched.firmwareVersion, "LRNL-11.6");
+	store.close();
+});
+
 test("aggregates assigned active calls by clinical priority", () => {
 	const store = new SqliteStore(":memory:");
 	store.registerLamp("LAMP00000001", "AA:BB:CC:DD:EE:01");

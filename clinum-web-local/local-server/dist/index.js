@@ -344,6 +344,19 @@ function lampStateCode(state) {
         return 1;
     return 0;
 }
+function lampFirmwareVersion(deviceType, explicitVersion) {
+    const direct = explicitVersion?.trim();
+    if (direct)
+        return direct;
+    const type = deviceType?.trim();
+    if (!type)
+        return undefined;
+    const separator = type.indexOf("|");
+    if (separator < 0)
+        return undefined;
+    const version = type.slice(separator + 1).trim();
+    return version || undefined;
+}
 /**
  * Sincroniza las lámparas de perfiles especiales.
  * @param extraCallTypes Tipos finalizados en este evento: deben incluirse aunque ya
@@ -1052,7 +1065,7 @@ async function handleFrame(frame) {
         const stateByCode = ["off", "normal", "emergency"];
         if (frame.msgType === "lamp_register") {
             const existingLamp = store.getLamp(lampId);
-            const registeredLamp = store.registerLamp(lampId, frame.srcMac ?? "", frame.relayCapable ?? true, frame.protocolVersion ?? 1, frame.initialName?.trim() || undefined, (frame.source === "lora" ? "lora" : "espnow"));
+            const registeredLamp = store.registerLamp(lampId, frame.srcMac ?? "", frame.relayCapable ?? true, frame.protocolVersion ?? 1, frame.initialName?.trim() || undefined, (frame.source === "lora" ? "lora" : "espnow"), lampFirmwareVersion(frame.deviceType, frame.firmwareVersion));
             if (!registeredLamp.pendingTransport)
                 pendingTransportCommands.delete(lampId);
             gateway.sendLampSessionAck({

@@ -100,7 +100,8 @@ export class SqliteStore {
         pending_transport   TEXT,
         transport_requested_at_ms INTEGER,
         applied_revision    INTEGER NOT NULL DEFAULT 0,
-        applied_state       TEXT NOT NULL DEFAULT 'off'
+        applied_state       TEXT NOT NULL DEFAULT 'off',
+        firmware_version    TEXT NOT NULL DEFAULT ''
       );
 
       CREATE TABLE IF NOT EXISTS caller_lamps (
@@ -303,6 +304,7 @@ export class SqliteStore {
         this._ensureColumn("lamps", "transport", "TEXT NOT NULL DEFAULT 'espnow'");
         this._ensureColumn("lamps", "pending_transport", "TEXT");
         this._ensureColumn("lamps", "transport_requested_at_ms", "INTEGER");
+        this._ensureColumn("lamps", "firmware_version", "TEXT NOT NULL DEFAULT ''");
         this._ensureColumn("devices", "caller_location_type", "TEXT NOT NULL DEFAULT 'cama'");
         this._ensureColumn("devices", "transport", "TEXT NOT NULL DEFAULT ''");
         this._ensureColumn("devices", "firmware_version", "TEXT NOT NULL DEFAULT ''");
@@ -420,6 +422,7 @@ export class SqliteStore {
             transportRequestedAtMs: row.transport_requested_at_ms ?? undefined,
             appliedRevision: row.applied_revision,
             appliedState: row.applied_state,
+            firmwareVersion: row.firmware_version || undefined,
         };
     }
     // ── Seq tracking ──────────────────────────────────────────────────────────
@@ -596,11 +599,11 @@ export class SqliteStore {
         return result.changes > 0;
     }
     // ── Sound lamps ──────────────────────────────────────────────────────────
-    registerLamp(lampId, mac, relayCapable = true, protocolVersion = 1, initialName, transport = "espnow") {
+    registerLamp(lampId, mac, relayCapable = true, protocolVersion = 1, initialName, transport = "espnow", firmwareVersion) {
         const now = Date.now();
         this.db.prepare(`
-      INSERT INTO lamps (lamp_id, mac, name, online, last_seen_ms, registered_at_ms, relay_capable, protocol_version, transport)
-      VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)
+      INSERT INTO lamps (lamp_id, mac, name, online, last_seen_ms, registered_at_ms, relay_capable, protocol_version, transport, firmware_version)
+      VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(lamp_id) DO UPDATE SET
         mac              = CASE WHEN excluded.mac != '' THEN excluded.mac ELSE lamps.mac END,
         online           = 1,
@@ -608,6 +611,7 @@ export class SqliteStore {
         relay_capable    = excluded.relay_capable,
         protocol_version = excluded.protocol_version,
         transport        = excluded.transport,
+        firmware_version = COALESCE(NULLIF(excluded.firmware_version, ''), lamps.firmware_version),
         pending_transport = CASE
           WHEN lamps.pending_transport = excluded.transport THEN NULL
           ELSE lamps.pending_transport
@@ -616,13 +620,13 @@ export class SqliteStore {
           WHEN lamps.pending_transport = excluded.transport THEN NULL
           ELSE lamps.transport_requested_at_ms
         END
-    `).run(lampId, mac || "", initialName || null, now, now, relayCapable ? 1 : 0, protocolVersion, transport);
+    `).run(lampId, mac || "", initialName || null, now, now, relayCapable ? 1 : 0, protocolVersion, transport, firmwareVersion ?? "");
         return this.getLamp(lampId);
     }
     touchLamp(lampId, mac, appliedRevision, appliedState, observedTransport) {
         const existing = this.getLamp(lampId);
         const lamp = existing
-            ? this.registerLamp(lampId, mac ?? "", existing.relayCapable, existing.protocolVersion, undefined, existing.transport)
+            ? this.registerLamp(lampId, mac ?? "", existing.relayCapable, existing.protocolVersion, undefined, existing.transport, existing.firmwareVersion)
             : this.registerLamp(lampId, mac ?? "");
         if (observedTransport && existing?.pendingTransport === observedTransport) {
             this.db.prepare(`

@@ -1034,6 +1034,7 @@
                   <span v-else>{{ lamp.name || `Lámpara ${lamp.lampId.slice(-4)}` }}</span>
                 </div>
                 <div class="sub mono">{{ lamp.lampId }} · {{ isOnline(lamp) ? 'En línea' : 'Sin conexión' }}</div>
+                <div class="sub mono">Firmware: {{ lamp.firmwareVersion || '-' }}</div>
                 <div class="network-status">
                   <span class="network-badge" :class="lamp.transport">{{ transportLabel(lamp.transport) }}</span>
                   <span v-if="lamp.pendingTransport && !transportChangeTimedOut(lamp)" class="network-pending">

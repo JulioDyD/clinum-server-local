@@ -26,6 +26,7 @@ export type LampRecord = {
   transportRequestedAtMs?: number;
   appliedRevision: number;
   appliedState: LampEffectiveState;
+  firmwareVersion?: string;
 };
 
 export type LampAssignment = {
