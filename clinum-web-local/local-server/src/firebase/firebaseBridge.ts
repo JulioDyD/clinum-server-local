@@ -116,6 +116,10 @@ export class FirebaseBridge {
     return this.lastError;
   }
 
+  public getLocationId(): string {
+    return this.locationId;
+  }
+
   public getCounters(): FirebaseCounters {
     return { ...this.counters };
   }
@@ -232,7 +236,7 @@ export class FirebaseBridge {
     extra: { lastCallAtMs?: number; includeName?: boolean } = {},
   ): Promise<void> {
     if (!this.enabled) return;
-    const includeName = extra.includeName === true;
+    const includeName = extra.includeName !== false;
     if (extra.lastCallAtMs) this.lastCallAtByDevice.set(record.deviceId, extra.lastCallAtMs);
     const lastCallAtMs = extra.lastCallAtMs ?? this.lastCallAtByDevice.get(record.deviceId) ?? 0;
     const fingerprint = this.deviceFingerprint(record, includeName, lastCallAtMs);

@@ -89,6 +89,9 @@ export class FirebaseBridge {
     getLastError() {
         return this.lastError;
     }
+    getLocationId() {
+        return this.locationId;
+    }
     getCounters() {
         return { ...this.counters };
     }
@@ -192,7 +195,7 @@ export class FirebaseBridge {
     async updateDeviceIfChanged(record, extra = {}) {
         if (!this.enabled)
             return;
-        const includeName = extra.includeName === true;
+        const includeName = extra.includeName !== false;
         if (extra.lastCallAtMs)
             this.lastCallAtByDevice.set(record.deviceId, extra.lastCallAtMs);
         const lastCallAtMs = extra.lastCallAtMs ?? this.lastCallAtByDevice.get(record.deviceId) ?? 0;

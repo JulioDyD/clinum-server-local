@@ -568,6 +568,23 @@ async function syncToCloud(work) {
         app.log.warn({ error }, "Cloud sync failed; local state remains persisted");
     }
 }
+function syncDeviceToCloud(device) {
+    if (!device || !firebase.isEnabled() || !firebase.getLocationId())
+        return;
+    void syncToCloud(async () => {
+        await firebase.updateDeviceIfChanged(device, { includeName: true });
+    });
+}
+function reconcileDevicesToCloud() {
+    if (!firebase.isEnabled() || !firebase.getLocationId())
+        return;
+    const devices = store.getDevices();
+    void syncToCloud(async () => {
+        for (const device of devices) {
+            await firebase.updateDeviceIfChanged(device, { includeName: true });
+        }
+    });
+}
 function presenceIntervalMs() {
     // Publicamos a ~2/3 de la ventana online: 90 s -> 60 s, 60 s -> 40 s.
     return Math.max(30_000, Math.min(300_000, Math.floor((store.getOnlineWindowMs() * 2) / 3)));
@@ -740,6 +757,7 @@ async function handleSiteCommand(type, payload) {
                 throw new Error("Llamador no encontrado");
             hub.publishDeviceList(store.getDevices());
             queueDeviceName(deviceId, name);
+            syncDeviceToCloud(device);
             scheduleSiteSection("devices");
             scheduleSiteSection("presence");
             return "Llamador renombrado";
@@ -761,6 +779,7 @@ async function handleSiteCommand(type, payload) {
                 device = store.updateDeviceLocationType(deviceId, value) ?? device;
             }
             hub.publishDeviceList(store.getDevices());
+            syncDeviceToCloud(device);
             scheduleSiteSection("devices");
             scheduleSiteSection("presence");
             return "Llamador actualizado";
@@ -774,6 +793,7 @@ async function handleSiteCommand(type, payload) {
             if (!device)
                 throw new Error("Llamador no encontrado");
             hub.publishDeviceList(store.getDevices());
+            syncDeviceToCloud(device);
             scheduleSiteSection("devices");
             return "Tipo de ubicación actualizado";
         }
@@ -1486,6 +1506,9 @@ app.patch("/integration-settings", async (req, reply) => {
         startSiteCommandsWatch();
         schedulePresencePublish(0, true);
         void publishAllSiteSections();
+        if (firebase.isEnabled()) {
+            setTimeout(reconcileDevicesToCloud, 1500);
+        }
         const projectChanged = settings.firebaseProjectId !== config.firebaseProjectId;
         return { ...settings, localOnly: !firebase.isEnabled(), restartRequired: projectChanged, lastError: firebase.getLastError() };
     }
@@ -1632,6 +1655,7 @@ app.patch("/devices/:id", async (req, reply) => {
     if (name) {
         queueDeviceName(id, name.trim());
     }
+    syncDeviceToCloud(device);
     scheduleSiteSection("devices");
     return device;
 });
@@ -1884,6 +1908,9 @@ async function bootstrap() {
     gateway.requestGatewayStatus();
     startPatientsWatch();
     startSiteCommandsWatch();
+    if (firebase.isEnabled()) {
+        setTimeout(reconcileDevicesToCloud, 2000);
+    }
     for (const saved of store.getPendingCommands()) {
         if (!store.getDevice(saved.deviceId)) {
             store.cancelPendingCommand(saved.deviceId, saved.kind);
