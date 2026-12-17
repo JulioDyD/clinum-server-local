@@ -213,6 +213,8 @@ export class FirebaseBridge {
             ...(includeName && record.name ? { name: record.name } : {}),
             type: "caller",
             callerLocationType: record.callerLocationType,
+            transport: record.transport || "espnow",
+            firmwareVersion: record.firmwareVersion || "",
             ...(this.locationId ? { locationId: this.locationId } : {}),
             ...(lastCallAtMs ? { lastCallAtMs } : {}),
             origin: "local-bridge",
@@ -225,6 +227,8 @@ export class FirebaseBridge {
             mac: record.mac,
             name: includeName ? record.name ?? "" : "",
             callerLocationType: record.callerLocationType,
+            transport: record.transport ?? "",
+            firmwareVersion: record.firmwareVersion ?? "",
             locationId: this.locationId,
             lastCallAtMs: lastCallAtMs ?? 0,
         });
